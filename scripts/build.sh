@@ -25,6 +25,10 @@ if ! command -v bazelisk >/dev/null; then
   echo "Bazelisk is required." >&2
   exit 1
 fi
+if ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))'; then
+  echo "Python 3.10 or newer is required as python3 on PATH." >&2
+  exit 1
+fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/mozc-server-build.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
@@ -36,7 +40,8 @@ cd "$work/upstream/src"
 
 bazel=(bazelisk --batch "--output_user_root=$work/bazel")
 output_base=$("${bazel[@]}" info output_base)
-flags=(--macos_cpus=arm64 --config=release_build)
+# Keep python3 on PATH for dictionary generation and build-time tools.
+flags=(--macos_cpus=arm64 --config=release_build --action_env=PATH --host_action_env=PATH)
 "${bazel[@]}" build "${flags[@]}" //server:mozc_server_macos
 
 # Extract the archive before another target can change the bazel-bin symlink.
